@@ -7,9 +7,11 @@ interface NotesState {
   notes: Note[];
   isLoading: boolean;
   isSyncing: boolean;
+  isOnline: boolean;
   masterKey: string | null;
   userId: string | null;
   
+  setIsOnline: (online: boolean) => void;
   setMasterKey: (key: string | null) => void;
   setUserId: (id: string | null) => void;
   loadNotes: () => Promise<void>;
@@ -23,9 +25,11 @@ export const useNoteStore = create<NotesState>((set, get) => ({
   notes: [],
   isLoading: false,
   isSyncing: false,
+  isOnline: true,
   masterKey: null,
   userId: null,
 
+  setIsOnline: (online) => set({ isOnline: online }),
   setMasterKey: (key) => set({ masterKey: key }),
   setUserId: (id) => set({ userId: id }),
 
@@ -97,8 +101,11 @@ export const useNoteStore = create<NotesState>((set, get) => ({
   },
 
   sync: async () => {
-    const { userId, masterKey, isSyncing } = get();
-    if (!userId || !masterKey || isSyncing) return;
+    const { userId, masterKey, isSyncing, isOnline } = get();
+    if (!userId || !masterKey || isSyncing || !isOnline) {
+      console.log('[Sync] Skipped - offline or already syncing');
+      return;
+    }
 
     set({ isSyncing: true });
     try {

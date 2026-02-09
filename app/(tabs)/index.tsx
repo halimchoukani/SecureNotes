@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import NetInfo from '@react-native-community/netinfo';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { FlatList, RefreshControl, StyleSheet, TouchableOpacity, View } from 'react-native';
@@ -11,7 +12,16 @@ import { useNoteStore } from '../../store/useNoteStore';
 export default function NotesScreen() {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
-  const { notes, isLoading, isSyncing, loadNotes, sync, masterKey } = useNoteStore();
+  const { notes, isLoading, isSyncing, isOnline, loadNotes, sync, masterKey, setIsOnline } = useNoteStore();
+
+  // Monitor network connectivity
+  useEffect(() => {
+    const unsubscribe = NetInfo.addEventListener(state => {
+      setIsOnline(state.isConnected ?? false);
+    });
+
+    return () => unsubscribe();
+  }, []);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -45,13 +55,20 @@ export default function NotesScreen() {
     <ThemedView style={styles.container}>
       <View style={styles.header}>
         <ThemedText type="title">Notes</ThemedText>
-        <TouchableOpacity onPress={() => sync()} disabled={isSyncing}>
-          <Ionicons
-            name={isSyncing ? "sync" : "cloud-done-outline"}
-            size={24}
-            color={isSyncing ? "#4a90e2" : "#666"}
-          />
-        </TouchableOpacity>
+        <View style={styles.headerRight}>
+          {!isOnline && (
+            <View style={styles.offlineBadge}>
+              <ThemedText style={styles.offlineText}>Offline</ThemedText>
+            </View>
+          )}
+          <TouchableOpacity onPress={() => sync()} disabled={isSyncing || !isOnline}>
+            <Ionicons
+              name={isSyncing ? "sync" : isOnline ? "cloud-done-outline" : "cloud-offline-outline"}
+              size={24}
+              color={!isOnline ? "#ff4444" : isSyncing ? "#4a90e2" : "#666"}
+            />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <FlatList
@@ -90,6 +107,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
     marginBottom: 20,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  offlineBadge: {
+    backgroundColor: '#ff4444',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  offlineText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: 'bold',
   },
   list: {
     paddingHorizontal: 20,

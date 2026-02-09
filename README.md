@@ -1,50 +1,162 @@
-# Welcome to your Expo app 👋
+# 🔐 SecureVault Notes
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Application mobile de notes sécurisées avec chiffrement de bout en bout (E2EE) et synchronisation cloud.
 
-## Get started
+## ✨ Fonctionnalités
 
-1. Install dependencies
+### 🛡️ Sécurité
+- **Chiffrement de bout en bout (E2EE)** : Vos notes sont chiffrées localement avant d'être synchronisées
+- **Master Password** : Clé de chiffrement dérivée avec PBKDF2 (10 000 itérations)
+- **Stockage sécurisé** : Utilisation d'Expo SecureStore pour la clé maître
+- **Chiffrement AES-256** : Via CryptoJS pour le contenu des notes
 
+### 📱 Offline-First
+- **SQLite local** : Toutes les notes sont stockées localement en premier
+- **Synchronisation intelligente** : Gestion des conflits basée sur les versions et timestamps
+- **Indicateur de connexion** : Badge rouge "Offline" quand pas de connexion internet
+- **Sync automatique** : Synchronisation en arrière-plan après chaque modification
+
+### 🔄 Synchronisation
+- **Appwrite Backend** : Synchronisation sécurisée avec Appwrite Cloud
+- **Détection réseau** : Utilise NetInfo pour détecter la connexion internet
+- **Icône de statut** :
+  - 🔴 Rouge (cloud-offline) : Pas de connexion
+  - 🔵 Bleu (sync) : Synchronisation en cours
+  - ⚪ Gris (cloud-done) : Synchronisé
+
+### 🎨 Interface
+- **Design moderne** : Interface sombre et épurée
+- **Navigation fluide** : Expo Router pour la navigation
+- **Animations** : Transitions douces
+- **Responsive** : Adapté à toutes les tailles d'écran
+
+## 🚀 Installation
+
+### Prérequis
+- Node.js 18+
+- Expo CLI
+- Compte Appwrite Cloud
+
+### Configuration
+
+1. **Cloner le projet**
    ```bash
+   cd SecureNotes
    npm install
    ```
 
-2. Start the app
+2. **Configurer Appwrite**
+   
+   Créez un fichier `.env` à la racine :
+   ```env
+   EXPO_PUBLIC_APPWRITE_ENDPOINT=https://cloud.appwrite.io/v1
+   EXPO_PUBLIC_APPWRITE_PROJECT_ID=votre_project_id
+   EXPO_PUBLIC_APPWRITE_DATABASE_ID=votre_database_id
+   ```
 
+3. **Créer la base de données Appwrite**
+   
+   Dans votre projet Appwrite :
+   - Créez une base de données
+   - Créez une collection `notes` avec les attributs :
+     - `title` (string)
+     - `content` (string, long text)
+     - `userId` (string)
+     - `version` (integer)
+     - `isDeleted` (boolean)
+     - `createdAt` (datetime)
+     - `updatedAt` (datetime)
+
+4. **Lancer l'application**
    ```bash
    npx expo start
    ```
 
-In the output, you'll find options to open the app in a
+## 🏗️ Architecture
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+### Structure du projet
+```
+SecureNotes/
+├── app/                    # Routes Expo Router
+│   ├── (tabs)/            # Navigation par onglets
+│   ├── login.tsx          # Écran de connexion
+│   ├── register.tsx       # Écran d'inscription
+│   └── modal.tsx          # Éditeur de notes
+├── lib/                   # Configuration
+│   ├── appwrite.ts        # Client Appwrite
+│   └── AuthContext.tsx    # Contexte d'authentification
+├── services/              # Services métier
+│   ├── encryption.ts      # Service de chiffrement
+│   ├── offlineStorage.ts  # SQLite local
+│   └── syncService.ts     # Synchronisation cloud
+├── store/                 # État global
+│   └── useNoteStore.ts    # Store Zustand
+├── types/                 # Types TypeScript
+│   └── index.ts
+└── polyfills.ts          # Polyfills crypto pour React Native
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+### Technologies utilisées
+- **React Native** : Framework mobile
+- **Expo** : Plateforme de développement
+- **Expo Router** : Navigation
+- **Appwrite** : Backend-as-a-Service
+- **SQLite** : Base de données locale
+- **Zustand** : Gestion d'état
+- **CryptoJS** : Chiffrement
+- **Expo Crypto** : Génération de nombres aléatoires sécurisés
+- **NetInfo** : Détection de connexion
 
-## Learn more
+## 🔒 Sécurité
 
-To learn more about developing your project with Expo, look at the following resources:
+### Flux de chiffrement
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+1. **Inscription** :
+   - L'utilisateur crée un compte avec email/password (Appwrite Auth)
+   - L'utilisateur définit un Master Password (jamais envoyé au serveur)
+   - Un salt unique est généré et stocké dans les préférences utilisateur
+   - La clé de chiffrement est dérivée : `PBKDF2(masterPassword, salt)`
 
-## Join the community
+2. **Création de note** :
+   - La note est créée en clair localement
+   - Elle est chiffrée avec AES-256 avant stockage SQLite
+   - Lors de la sync, la version chiffrée est envoyée à Appwrite
 
-Join our community of developers creating universal apps.
+3. **Lecture de note** :
+   - Les notes chiffrées sont récupérées d'Appwrite
+   - Elles sont déchiffrées localement avec la clé maître
+   - Affichage en clair dans l'interface
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+### ⚠️ Important
+- **Le Master Password ne peut PAS être récupéré** : Si vous le perdez, vos notes sont définitivement inaccessibles
+- **Le serveur ne voit que du contenu chiffré** : Appwrite ne peut pas lire vos notes
+- **La clé maître est stockée localement** : Dans Expo SecureStore (Keychain iOS / Keystore Android)
+
+## 📝 Utilisation
+
+1. **Créer un compte** : Email + Password + Master Password
+2. **Se connecter** : Email + Password + Master Password
+3. **Créer une note** : Bouton "+" en bas à droite
+4. **Modifier une note** : Cliquer sur une note existante
+5. **Supprimer une note** : Icône poubelle dans l'éditeur
+6. **Synchroniser** : Automatique ou manuel via l'icône cloud
+
+## 🐛 Dépannage
+
+### Erreur "Native crypto module"
+Si vous voyez cette erreur, assurez-vous que :
+- Les polyfills sont bien importés en premier dans `index.js`
+- Vous avez rebuild l'application : `npx expo run:android`
+
+### Problèmes de synchronisation
+- Vérifiez votre connexion internet (badge "Offline" visible si hors ligne)
+- Vérifiez les credentials Appwrite dans `.env`
+- Consultez les logs : `console.log('[Sync]'...)`
+
+## 📄 Licence
+
+MIT
+
+## 👨‍💻 Auteur
+
+Créé avec ❤️ par l'équipe SecureVault
